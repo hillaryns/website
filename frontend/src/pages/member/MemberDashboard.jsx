@@ -19,7 +19,7 @@ export default function MemberDashboard({ adminName = 'Member', onLogout }) {
           <div className="flex items-center gap-3">
             <span className="rounded-lg bg-blue-50 p-2 text-blue-600"><Network size={22} /></span>
             <div>
-              <p className="font-bold text-slate-800">Binary<span className="text-blue-600">Commission</span></p>
+              <p className="font-bold text-slate-800">Yai<span className="text-blue-600">Lifestyle</span></p>
               <p className="text-xs text-gray-500">Member Portal</p>
             </div>
           </div>

@@ -17,7 +17,7 @@ app.use(express.json());
 app.get('/', (req, res) => {
   res.json({
     success: true,
-    message: 'BinaryCommission API is running!'
+    message: 'YaiLifestyle API is running!'
   });
 });
 
@@ -33,7 +33,7 @@ const startServer = async () => {
     await connectDB();
 
     app.listen(PORT, () => {
-      console.log(`🚀 BinaryCommission API running on port ${PORT}`);
+      console.log(`🚀 YaiLifestyle API running on port ${PORT}`);
     });
   } catch (error) {
     console.error('Server startup failed:', error.message);

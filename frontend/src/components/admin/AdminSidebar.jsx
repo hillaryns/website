@@ -31,7 +31,7 @@ export default function AdminSidebar({ activePage, setActivePage, onLogout, mobi
     <aside className={`fixed inset-y-0 left-0 z-50 w-64 min-h-screen bg-white border-r border-gray-200 flex flex-col transition-transform md:relative md:translate-x-0 ${mobileOpen ? 'translate-x-0' : '-translate-x-full'}`}>
       <div className="h-20 flex items-center px-6 border-b border-gray-200">
         <h1 className="text-xl font-bold text-slate-800">
-          Binary<span className="text-blue-600">Commission</span>
+          Yai<span className="text-blue-600">Lifestyle</span>
         </h1>
       </div>
 

@@ -93,7 +93,7 @@ export default function App() {
       <div className="w-full max-w-md">
         <div className="mb-8 text-center">
           <div className="mx-auto mb-4 inline-flex rounded-xl bg-[#1E3A5F] p-4 text-white"><Network size={34} /></div>
-          <h1 className="text-3xl font-bold">Binary<span className="text-blue-600">Commission</span></h1>
+          <h1 className="text-3xl font-bold">Yai<span className="text-blue-600">Lifestyle</span></h1>
           <p className="mt-2 text-sm text-gray-500">Secure financial network administration</p>
         </div>
         {portal === 'Member' && (
@@ -143,7 +143,7 @@ export default function App() {
             <div className="mt-6 flex items-center justify-center gap-2 text-xs text-gray-400"><LockKeyhole size={15} /> Protected {portal} Portal</div>
           </div>
         )}
-        <p className="mt-8 text-center text-xs text-gray-400">© 2026 BinaryCommission. All rights reserved.</p>
+        <p className="mt-8 text-center text-xs text-gray-400">© 2026 YaiLifestyle. All rights reserved.</p>
       </div>
     </div>
   )

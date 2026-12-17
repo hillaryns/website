@@ -56,7 +56,7 @@ export default function RegistrationPage() {
           <div className="mb-8 flex items-center gap-4">
             <span className="rounded-xl bg-[#1E3A5F] p-3 text-white"><Network size={28} /></span>
             <div>
-              <h1 className="text-2xl font-bold">Create Member Account</h1>
+              <h1 className="text-2xl font-bold">YaiLifestyle Member Registration</h1>
               <p className="mt-1 text-sm text-gray-500">Register with an existing member's referral code.</p>
             </div>
           </div>

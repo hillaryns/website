@@ -16,7 +16,7 @@ export default function AdminNavbar({ adminName = 'Administrator', onMenu }) {
           Administration
         </h2>
         <p className="text-xs text-gray-500">
-          Manage your BinaryCommission platform
+          Manage your YaiLifestyle platform
         </p>
       </div>
 
