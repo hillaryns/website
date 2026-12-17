@@ -1,0 +1,150 @@
+
+@import "tailwindcss";
+
+:root {
+  font-family: Inter, system-ui, sans-serif;
+  color: #1F2937;
+  background: #F4F6F9;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+  color: #1F2937;
+  background: #F4F6F9;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+.field {
+  width: 100%;
+  border: 1px solid #d1d5db;
+  border-radius: 0.5rem;
+  padding: 0.625rem 0.75rem;
+  font-size: 0.875rem;
+  outline: none;
+}
+
+.field:focus {
+  border-color: #2563eb;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.08);
+}
+
+#root {
+  min-height: 100vh;
+  width: 100%;
+}
+
+.admin-shell {
+  color: #1F2937;
+}
+
+.admin-shell .text-gray-400,
+.admin-shell .text-gray-500,
+.admin-shell .text-gray-600 {
+  color: #4B5563 !important;
+}
+
+.admin-shell input,
+.admin-shell select,
+.admin-shell textarea {
+  color: #1F2937;
+  background-color: #FFFFFF;
+  border-color: #D1D5DB;
+}
+
+.admin-shell input::placeholder,
+.admin-shell textarea::placeholder {
+  color: #6B7280;
+  opacity: 1;
+}
+
+.admin-shell select option {
+  color: #1F2937;
+  background-color: #FFFFFF;
+}
+
+.admin-shell select option:checked {
+  color: #1E40AF;
+  background-color: #DBEAFE;
+}
+
+.admin-shell input:focus,
+.admin-shell select:focus,
+.admin-shell textarea:focus {
+  border-color: #2563EB;
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+}
+
+.admin-shell input:disabled,
+.admin-shell select:disabled,
+.admin-shell textarea:disabled,
+.admin-shell button:disabled {
+  color: #6B7280;
+  background-color: #E5E7EB;
+  cursor: not-allowed;
+}
+
+.admin-control {
+  width: 100%;
+  border: 1px solid #D1D5DB;
+  border-radius: 0.5rem;
+  background: #FFFFFF;
+  color: #1F2937;
+  padding: 0.625rem 0.75rem;
+  font-size: 0.875rem;
+}
+
+.admin-control::placeholder {
+  color: #6B7280;
+  opacity: 1;
+}
+
+.admin-control:focus {
+  border-color: #2563EB;
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+}
+
+.admin-primary-button,
+.admin-secondary-button,
+.admin-danger-button {
+  border-radius: 0.5rem;
+  padding: 0.625rem 0.875rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.admin-primary-button {
+  background: #2563EB;
+  color: #FFFFFF;
+}
+
+.admin-secondary-button {
+  border: 1px solid #D1D5DB;
+  background: #FFFFFF;
+  color: #1F2937;
+}
+
+.admin-danger-button {
+  background: #FEF2F2;
+  color: #B91C1C;
+}
