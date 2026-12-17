@@ -24,32 +24,40 @@ const calculateMemberLevel = (records, memberId) => {
   const childrenByParent = new Map();
   records.forEach((record) => {
     const parent = idOf(record.placementParent);
-    if (!parent) return;
-    const list = childrenByParent.get(parent) || [];
-    list.push(record);
-    childrenByParent.set(parent, list);
+    const side = record.placementSide;
+    if (!parent || !['left', 'right'].includes(side)) return;
+    const entry = childrenByParent.get(parent) || { left: null, right: null };
+    if (side === 'left') entry.left = idOf(record._id || record.id);
+    if (side === 'right') entry.right = idOf(record._id || record.id);
+    childrenByParent.set(parent, entry);
   });
 
-  const visited = new Set();
-  const queue = [root];
-
-  let level = 0;
-  while (queue.length) {
-    const parentId = queue.shift();
-    if (!parentId || visited.has(parentId)) continue;
-    visited.add(parentId);
-
-    const children = childrenByParent.get(parentId) || [];
-    const left = children.find((child) => child.placementSide === 'left');
-    const right = children.find((child) => child.placementSide === 'right');
-    if (left && right) level += 1;
-
-    children.forEach((child) => {
-      const childId = idOf(child._id || child.id);
-      if (childId) queue.push(childId);
-    });
+  const rootEntry = childrenByParent.get(root);
+  if (!rootEntry || !rootEntry.left || !rootEntry.right) {
+    return 0;
   }
-  return level;
+
+  let level = 1;
+  let leftCursor = rootEntry.left;
+  let rightCursor = rootEntry.right;
+  const visited = new Set([root, leftCursor, rightCursor]);
+
+  while (true) {
+    // Left-side descendants prioritize LEFT; right-side descendants prioritize RIGHT
+    const nextLeft = childrenByParent.get(leftCursor)?.left || null;
+    const nextRight = childrenByParent.get(rightCursor)?.right || null;
+    if (!nextLeft || !nextRight) {
+      return level;
+    }
+    if (visited.has(nextLeft) || visited.has(nextRight)) {
+      return level;
+    }
+    visited.add(nextLeft);
+    visited.add(nextRight);
+    level += 1;
+    leftCursor = nextLeft;
+    rightCursor = nextRight;
+  }
 };
 
 const validatePlacementData = ({

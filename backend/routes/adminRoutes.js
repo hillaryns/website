@@ -15,10 +15,11 @@ router.post('/members', admin.createMember);
 router.get('/members/placement-status', admin.placementStatus);
 router.get('/members/:id', admin.memberDetails);
 router.patch('/members/:id/status', admin.updateMemberStatus);
+router.delete('/members/:id', admin.deleteMember);
 router.patch('/members/:id/profile', admin.updateMemberProfile);
 router.patch('/members/:id/relationships', admin.updateMemberRelationships);
 router.get('/audit-logs', admin.listAuditLogs);
-
+router.delete('/members/sona/rewards', admin.resetSonaRewards);
 router.get('/kyc', admin.listKyc);
 router.patch('/kyc/:id/review', admin.reviewKyc);
 

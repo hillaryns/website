@@ -14,7 +14,7 @@ export default function FinancialTransactions() {
     try {
       const { data } = await api.get('/admin/transactions', { params: filters })
       setResult(data)
-    } catch {
+    } catch (err) {
       setError(err.response?.data?.message || 'Unable to load transactions.')
     } finally {
       setLoading(false)

@@ -329,13 +329,13 @@ test('unauthorized users cannot perform admin moderation', () => {
       record('right-left', 'right', 'left'),
       record('right-right', 'right', 'right')
     ];
-    assert.equal(calculateMemberLevel(multipleDepthPairs, 'root'), 3);
+    assert.equal(calculateMemberLevel(multipleDepthPairs, 'root'), 2);
 
     const incomplete = multipleDepthPairs.slice(0, -1);
-    assert.equal(calculateMemberLevel(incomplete, 'root'), 2);
+    assert.equal(calculateMemberLevel(incomplete, 'root'), 1);
   });
 
-  test('Sample 2 Stage 1 uses actual placement pairs', () => {
+  test('Sample 2 Stage 1 progresses to Level 2 via outer side-priority positions', () => {
     const stage1 = [
       record('root', null, null),
       record('left', 'root', 'left'),
@@ -343,12 +343,12 @@ test('unauthorized users cannot perform admin moderation', () => {
       record('C', 'left', 'left'),
       record('D', 'right', 'right')
     ];
-    assert.equal(calculateMemberLevel(stage1, 'root'), 1);
+    assert.equal(calculateMemberLevel(stage1, 'root'), 2);
     assert.equal(calculateMemberLevel(stage1, 'left'), 0);
     assert.equal(calculateMemberLevel(stage1, 'right'), 0);
   });
 
-  test('Sample 2 Stage 2 counts three completed pairs', () => {
+  test('Sample 2 Stage 2 counts two consecutive full rows', () => {
     const stage2 = [
       record('root', null, null),
       record('A', 'root', 'left'),
@@ -358,7 +358,7 @@ test('unauthorized users cannot perform admin moderation', () => {
       record('E', 'B', 'left'),
       record('F', 'B', 'right')
     ];
-    assert.equal(calculateMemberLevel(stage2, 'root'), 3);
+    assert.equal(calculateMemberLevel(stage2, 'root'), 2);
     assert.equal(calculateMemberLevel(stage2, 'A'), 1);
     assert.equal(calculateMemberLevel(stage2, 'B'), 1);
     assert.equal(calculateMemberLevel(stage2, 'C'), 0);
@@ -377,7 +377,7 @@ test('unauthorized users cannot perform admin moderation', () => {
       record('right-left', 'right', 'left'),
       record('right-right', 'right', 'right')
     ];
-    assert.equal(calculateMemberLevel(original, 'root'), 3);
+    assert.equal(calculateMemberLevel(original, 'root'), 2);
 
     const moved = [
       record('root', null, null),
@@ -389,11 +389,72 @@ test('unauthorized users cannot perform admin moderation', () => {
       record('other', null, null),
       record('right-right', 'other', 'left')
     ];
-    assert.equal(calculateMemberLevel(moved, 'root'), 2);
+    assert.equal(calculateMemberLevel(moved, 'root'), 1);
     assert.equal(calculateMemberLevel(moved, 'other'), 0);
   });
 
-  test('separate subtrees and duplicate pair counting', () => {
+  test('Sona tree, gaps in deeper rows, and level progression', () => {
+    // Sona: Row 1 complete (Cyon, Apple); Row 2 incomplete (Lays, Maggie, Apple vacant) -> Level 1
+    const sonaTree = [
+      record('Sona', null, null),
+      record('Cyon', 'Sona', 'left'),
+      record('Apple', 'Sona', 'right'),
+      record('Lays', 'Cyon', 'left'),
+      record('Maggie', 'Cyon', 'right'),
+      record('Red', 'Lays', 'left')
+    ];
+    assert.equal(calculateMemberLevel(sonaTree, 'Sona'), 1);
+    assert.equal(calculateMemberLevel(sonaTree, 'Cyon'), 1);
+    assert.equal(calculateMemberLevel(sonaTree, 'Apple'), 0);
+
+    // Gap in Row 2 (Apple.right missing) blocks Level 2 and Level 3 even if Row 3 has descendants under Cyon
+    const withRow3Gap = [
+      ...sonaTree,
+      record('Lays-R', 'Lays', 'right'),
+      record('Maggie-L', 'Maggie', 'left'),
+      record('Maggie-R', 'Maggie', 'right'),
+      record('Apple-L', 'Apple', 'left')
+    ];
+    assert.equal(calculateMemberLevel(withRow3Gap, 'Sona'), 1);
+
+    // Filling final vacant Row 2 position (Apple-R) progresses Sona to Level 2
+    const withRow2Complete = [
+      ...withRow3Gap,
+      record('Apple-R', 'Apple', 'right')
+    ];
+    assert.equal(calculateMemberLevel(withRow2Complete, 'Sona'), 2);
+  });
+
+  test('side-priority progression: Cyon Level 2, Sona Level 1, recursive Level 3, and missing first-priority blocks progression', () => {
+    // Sona (root) -> Cyon (left), Apple (right); Cyon.left = Lays; Apple.right = vacant -> Sona Level 1
+    // Cyon -> Lays (left), Maggie (right); Lays.left = Red; Maggie.right = Chicken -> Cyon Level 2
+    const network = [
+      record('Sona', null, null),
+      record('Cyon', 'Sona', 'left'),
+      record('Apple', 'Sona', 'right'),
+      record('Lays', 'Cyon', 'left'),
+      record('Maggie', 'Cyon', 'right'),
+      record('Red', 'Lays', 'left'),
+      record('Chicken', 'Maggie', 'right'),
+      // Second-priority child on Apple (Apple.left) does NOT advance Sona without Apple.right
+      record('Apple-SecondPriority', 'Apple', 'left')
+    ];
+
+    assert.equal(calculateMemberLevel(network, 'Sona'), 1);
+    assert.equal(calculateMemberLevel(network, 'Cyon'), 2);
+    assert.equal(calculateMemberLevel(network, 'Apple'), 0);
+
+    // Recursive Level 3 for Cyon when Red.left and Chicken.right are both occupied
+    const deeper = [
+      ...network,
+      record('Red-L', 'Red', 'left'),
+      record('Chicken-R', 'Chicken', 'right')
+    ];
+    assert.equal(calculateMemberLevel(deeper, 'Cyon'), 3);
+    assert.equal(calculateMemberLevel(deeper, 'Sona'), 1);
+  });
+
+  test('separate subtrees and incomplete deeper rows', () => {
     const records = [
       record('root', null, null),
       record('A', 'root', 'left'),
@@ -404,8 +465,8 @@ test('unauthorized users cannot perform admin moderation', () => {
       record('Y', 'X', 'left'),
       record('Z', 'X', 'right')
     ];
-    assert.equal(calculateMemberLevel(records, 'root'), 2);
-    assert.equal(calculateMemberLevel(records, 'root'), 2);
+    assert.equal(calculateMemberLevel(records, 'root'), 1);
+    assert.equal(calculateMemberLevel(records, 'root'), 1);
     assert.equal(calculateMemberLevel(records, 'A'), 1);
     assert.equal(calculateMemberLevel(records, 'X'), 1);
     assert.equal(calculateMemberLevel(records, 'B'), 0);

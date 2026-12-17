@@ -6,6 +6,7 @@ export default function AdminMemberActions({
   details,
   memberId,
   onUpdated,
+  onDeleted,
   onDirtyChange,
   onSubmittingChange
 }) {
@@ -147,6 +148,27 @@ export default function AdminMemberActions({
       () => api.patch(`/admin/members/${memberId}/status`, { status })
     )
   }
+  
+  const deleteMember = async () => {
+    const confirmed = window.confirm(
+      `Permanently delete ${details.member.name} (${details.member.memberId})?\n\nThis will also delete their transactions, payment requests, withdrawal requests and KYC records. This cannot be undone.`
+    )
+
+    if (!confirmed) return
+
+    setSaving(true)
+    setError('')
+    setMessage('')
+
+    try {
+      await api.delete(`/admin/members/${memberId}`)
+      await onDeleted?.()
+    } catch (err) {
+      setError(err.response?.data?.message || 'Unable to delete member.')
+    } finally {
+      setSaving(false)
+    }
+  }
 
   return (
     <div className="space-y-5">
@@ -197,17 +219,29 @@ export default function AdminMemberActions({
         <button disabled={saving || positionStatus?.occupied} onClick={savePlacement} className="admin-primary-button">Save Placement</button>
       </AdminSection>
 
+
       <AdminSection title="Account Management">
         <div className="flex items-center justify-between">
           <span className="text-sm text-gray-600">Current status</span>
           <StatusBadge value={details.member?.status} />
         </div>
+
         {details.member?.status === 'active'
           ? <button disabled={saving} onClick={() => changeStatus('suspended')} className="admin-danger-button">Suspend Member</button>
           : <button disabled={saving} onClick={() => changeStatus('active')} className="admin-primary-button">Reactivate Member</button>}
+
+        {details.member?.memberId !== 'BCM2E2F7512E0' && (
+          <button
+            disabled={saving}
+            onClick={deleteMember}
+            className="admin-danger-button"
+          >
+            {saving ? 'Deleting...' : 'Delete Member Permanently'}
+          </button>
+        )}
       </AdminSection>
 
-      <datalist id="admin-member-options">
+            <datalist id="admin-member-options">
         {memberOptions.map((member) => (
           <option key={member._id} value={member.memberId || member._id}>
             {member.name}
@@ -217,6 +251,7 @@ export default function AdminMemberActions({
     </div>
   )
 }
+
 
 function AdminSection({ title, children }) {
   return (

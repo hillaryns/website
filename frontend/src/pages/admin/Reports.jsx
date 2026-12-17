@@ -17,7 +17,7 @@ export default function Reports() {
     try {
       const response = await api.get('/admin/reports', { params: { from, to } })
       setData(response.data.data)
-    } catch {
+    } catch (err) {
       setError(err.response?.data?.message || 'Unable to load reports.')
     } finally {
       setLoading(false)

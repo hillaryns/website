@@ -8,8 +8,10 @@ const PaymentRequest = require('../models/PaymentRequest');
 const WithdrawalRequest = require('../models/WithdrawalRequest');
 const KycApplication = require('../models/KycApplication');
 const Pin = require('../models/Pin');
+const SponsorPlacementSequence = require('../models/SponsorPlacementSequence');
 const AdminAuditLog = require('../models/AdminAuditLog');
 const { registerMember } = require('../services/registrationService');
+const { evaluateCommissionsForPlacementUpdate } = require('../services/commissionEngine');
 const {
   calculateMemberLevel,
   validatePlacementData,
@@ -314,6 +316,7 @@ const updateMemberStatus = async (req, res) => {
     }
     const session = await mongoose.startSession();
     let member;
+    let placementChanged = false;
     try {
       await session.withTransaction(async () => {
         const current = await User.findOne({ _id: req.params.id, role: 'member' }).session(session);
@@ -408,6 +411,7 @@ const updateMemberProfile = async (req, res) => {
 
     const session = await mongoose.startSession();
     let member;
+    let placementChanged = false;
     try {
       await session.withTransaction(async () => {
         const current = await User.findOne({ _id: req.params.id, role: 'member' }).session(session);
@@ -450,6 +454,7 @@ const updateMemberRelationships = async (req, res) => {
 
     const session = await mongoose.startSession();
     let member;
+    let placementChanged = false;
     try {
       await session.withTransaction(async () => {
         const current = await User.findOne({ _id: req.params.id, role: 'member' }).session(session);
@@ -503,6 +508,10 @@ const updateMemberRelationships = async (req, res) => {
           records
         });
 
+        placementChanged =
+          String(previous.placementParentId || '') !== String(placementParentId || '') ||
+          (previous.placementSide || null) !== (next.placementSide || null);
+
         current.sponsor = sponsorId || null;
         current.placementParent = placementParentId || null;
         current.placementSide = next.placementSide || null;
@@ -519,6 +528,13 @@ const updateMemberRelationships = async (req, res) => {
           },
           session
         });
+        if (placementChanged) {
+          await evaluateCommissionsForPlacementUpdate({
+            member: current,
+            previousPlacementParentId: previous.placementParentId,
+            session
+          });
+        }
         member = current;
       });
     } finally {
@@ -526,7 +542,9 @@ const updateMemberRelationships = async (req, res) => {
     }
     return res.json({
       success: true,
-      message: 'Member relationships updated. Commission history was not recalculated.',
+      message: placementChanged
+        ? 'Member relationships updated and affected ancestor commissions evaluated.'
+        : 'Member relationships updated. Commission history was not recalculated.',
       data: member
     });
   } catch (err) {
@@ -1038,11 +1056,218 @@ const changePassword = async (req, res) => {
   }
 };
 
+const deleteMember = async (req, res) => {
+  const { id } = req.params;
+
+  if (!mongoose.isValidObjectId(id)) {
+    return error(res, 400, 'Invalid member identifier.');
+  }
+
+  const session = await mongoose.startSession();
+
+  try {
+    let deletedMember;
+    let cleanup = {};
+
+    await session.withTransaction(async () => {
+      const member = await User.findOne({
+        _id: id,
+        role: 'member',
+        memberId: { $ne: 'BCM2E2F7512E0' }
+      }).session(session);
+
+      if (!member) {
+        const exists = await User.exists({ _id: id }).session(session);
+        throw new Error(exists
+          ? 'This account cannot be deleted.'
+          : 'Member not found.');
+      }
+
+      // Never delete a member who still has direct network dependents.
+      const [sponsoredMembers, placementChildren] = await Promise.all([
+        User.countDocuments({ role: 'member', sponsor: member._id }).session(session),
+        User.countDocuments({ role: 'member', placementParent: member._id }).session(session)
+      ]);
+
+      if (sponsoredMembers || placementChildren) {
+        throw new Error(
+          `Deletion blocked: this member has ${sponsoredMembers} sponsored member(s) and ${placementChildren} placement child(ren). Reassign those relationships first.`
+        );
+      }
+
+      const memberId = member._id;
+
+      const [
+        transactions,
+        payments,
+        withdrawals,
+        kyc,
+        sequences
+      ] = await Promise.all([
+        Transaction.deleteMany({ member: memberId }, { session }),
+        PaymentRequest.deleteMany({ member: memberId }, { session }),
+        WithdrawalRequest.deleteMany({ member: memberId }, { session }),
+        KycApplication.deleteMany({ member: memberId }, { session }),
+        SponsorPlacementSequence.deleteMany({ sponsor: memberId }, { session })
+      ]);
+
+      // Preserve other members' transactions, but remove this member
+      // as a recipient so no dangling User reference remains.
+      await Transaction.updateMany(
+        { recipient: memberId },
+        { $unset: { recipient: 1 } },
+        { session }
+      );
+
+      // Return assigned PINs to inventory and remove this member's history.
+      const pinResult = await Pin.updateMany(
+        {
+          $or: [
+            { assignedMember: memberId },
+            { 'assignmentHistory.member': memberId }
+          ]
+        },
+        {
+          $set: { status: 'unused', assignedMember: null },
+          $pull: { assignmentHistory: { member: memberId } }
+        },
+        { session }
+      );
+
+      // A PIN generated by this member cannot retain a required
+      // generatedBy reference to an account that no longer exists.
+      const generatedPins = await Pin.deleteMany(
+        { generatedBy: memberId },
+        { session }
+      );
+
+      deletedMember = {
+        name: member.name,
+        memberId: member.memberId
+      };
+
+      cleanup = {
+        transactions: transactions.deletedCount,
+        paymentRequests: payments.deletedCount,
+        withdrawalRequests: withdrawals.deletedCount,
+        kycApplications: kyc.deletedCount,
+        placementSequences: sequences.deletedCount,
+        pinsUpdated: pinResult.modifiedCount,
+        generatedPinsDeleted: generatedPins.deletedCount
+      };
+
+      await User.deleteOne({ _id: memberId, role: 'member' }, { session });
+    });
+
+    return res.json({
+      success: true,
+      message: `${deletedMember.name} was permanently deleted.`,
+      data: { member: deletedMember, cleanup }
+    });
+  } catch (err) {
+    const status =
+      err.message === 'Member not found.' ? 404 :
+      err.message === 'This account cannot be deleted.' ||
+      err.message.startsWith('Deletion blocked:') ? 409 : 500;
+
+    return error(
+      res,
+      status,
+      status === 500 ? 'Unable to delete member.' : err.message
+    );
+  } finally {
+    await session.endSession();
+  }
+};
+const resetSonaRewards = async (req, res) => {
+  const session = await mongoose.startSession();
+
+  try {
+    let deletedCount = 0;
+
+    await session.withTransaction(async () => {
+      // Find Sona's member account
+      const sona = await User.findOne({
+        memberId: 'BCM2E2F7512E0',
+        role: 'member'
+      })
+        .select('_id name memberId')
+        .session(session);
+
+      if (!sona) {
+        throw new Error('Sona account not found.');
+      }
+
+      // Delete all commission transactions belonging to Sona,
+      // regardless of whether they are pending or completed.
+      const result = await Transaction.deleteMany(
+        {
+          member: sona._id,
+          category: {
+            $in: [
+              'DIRECT_REFERRAL',
+              'BINARY_PAIR',
+              'LEVEL_BONUS'
+            ]
+          }
+        },
+        { session }
+      );
+
+      deletedCount = result.deletedCount || 0;
+
+      // Record the reset in the admin audit log
+      await audit({
+        adminId: req.user.userId,
+        memberId: sona._id,
+        action: 'member.rewards.reset',
+        previousValue: {
+          deletedCommissionTransactions: deletedCount,
+          categories: [
+            'DIRECT_REFERRAL',
+            'BINARY_PAIR',
+            'LEVEL_BONUS'
+          ]
+        },
+        newValue: {
+          commissionBalanceReset: true
+        },
+        session
+      });
+    });
+
+    return res.json({
+      success: true,
+      message: "Sona's commission history has been reset.",
+      data: {
+        memberId: 'BCM2E2F7512E0',
+        deletedTransactions: deletedCount
+      }
+    });
+
+  } catch (err) {
+    const status =
+      err.message === 'Sona account not found.' ? 404 : 500;
+
+    return error(
+      res,
+      status,
+      status === 404
+        ? err.message
+        : 'Unable to reset Sona rewards.',
+      status === 500 ? err.message : undefined
+    );
+
+  } finally {
+    await session.endSession();
+  }
+};
 module.exports = {
   dashboard,
   listMembers,
   memberDetails,
   updateMemberStatus,
+  deleteMember,
   placementStatus,
   createMember,
   updateMemberProfile,
@@ -1063,5 +1288,6 @@ module.exports = {
   exportReports,
   profile,
   updateProfile,
-  changePassword
+  changePassword,
+  resetSonaRewards
 };
